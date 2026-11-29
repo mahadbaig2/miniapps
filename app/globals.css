@@ -35,7 +35,13 @@ textarea::placeholder { color: #706a82; }
 .range span { width: 36px; text-align: right; color: #605c71; font-variant-numeric: tabular-nums; font-size: 12px; }
 
 .preview { margin-top: 16px; }
+.preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.download { border: 0; border-radius: 8px; padding: 9px 13px; background: #6550ad; color: white; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.download:hover:not(:disabled) { background: #523f96; }
+.download:disabled { background: #eeebf5; color: #605c71; cursor: default; }
+.export-error { margin: 12px 0 0; color: #9a2e44; font-size: 14px; }
 .preview-scroll { margin-top: 16px; overflow-x: auto; }
+.table-stage { min-width: min-content; }
 .empty { margin: 16px 0 0; min-height: 112px; display: grid; place-items: center; border: 1px dashed #d8d3e2; border-radius: 8px; color: #605c71; font-size: 14px; }
 .table-frame { border: 1px solid var(--table-border); overflow: hidden; }
 table { width: 100%; border-spacing: 0; font-size: 14px; line-height: 1.45; }
