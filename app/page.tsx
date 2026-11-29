@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
-import { parseTable } from "./table-text";
+import { useEffect, useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
+import { parseStructuredTable, textLines } from "./table-text";
 
 const spacing = [
   { key: "radius", label: "Border radius", max: 32 },
@@ -18,8 +18,42 @@ export default function Home() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const tableStage = useRef<HTMLDivElement>(null);
-  const rows = parseTable(text);
+  const [clipboardTable, setClipboardTable] = useState<{ text: string; rows: string[][] }>();
+  const [inference, setInference] = useState<{ text: string; rows?: string[][]; error?: string }>();
+  const [parseAttempt, setParseAttempt] = useState(0);
+  const localRows = clipboardTable?.text === text ? clipboardTable.rows : parseStructuredTable(text);
+  const shouldInfer = Boolean(text.trim() && !localRows);
+  const result = shouldInfer && inference?.text === text ? inference : undefined;
+  const parsing = shouldInfer && !result;
+  const rows = localRows ?? result?.rows ?? textLines(text).map((line) => [line.trim()]);
   const columns = rows.reduce((count, row) => Math.max(count, row.length), 0);
+
+  useEffect(() => {
+    if (!shouldInfer) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/parse-table", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+          signal: controller.signal,
+        });
+        const data = await response.json();
+        if (!controller.signal.aborted) setInference({ text, ...data });
+      } catch {
+        if (!controller.signal.aborted) {
+          setInference({ text, error: "Automatic column detection is unavailable. Try again or use tabs or pipes." });
+        }
+      }
+    }, 400);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [shouldInfer, text, parseAttempt]);
 
   async function downloadPng() {
     const stage = tableStage.current;
@@ -56,12 +90,14 @@ export default function Home() {
     const table = new DOMParser().parseFromString(html, "text/html").querySelector("table");
     if (!table?.rows.length) return;
 
-    const pasted = Array.from(table.rows, (row) =>
-      Array.from(row.cells, (cell) => (cell.textContent ?? "").replace(/\s+/g, " ").trim()).join("\t"),
-    ).join("\n");
+    const pastedRows = Array.from(table.rows, (row) =>
+      Array.from(row.cells, (cell) => (cell.textContent ?? "").replace(/\s+/g, " ").trim()),
+    );
+    const pasted = pastedRows.map((row) => row.join("\t")).join("\n");
 
     event.preventDefault();
     const { selectionStart, selectionEnd } = event.currentTarget;
+    setClipboardTable(selectionStart === 0 && selectionEnd === text.length ? { text: pasted, rows: pastedRows } : undefined);
     setText(text.slice(0, selectionStart) + pasted + text.slice(selectionEnd));
   }
 
@@ -86,12 +122,15 @@ export default function Home() {
       <div className="editor">
         <section className="panel source">
           <label className="section-title" htmlFor="source">Table text</label>
-          <p id="paste-help">Paste a table, or put each row on its own line with tabs or pipes between columns.</p>
+          <p id="paste-help">Paste a table or plain text. Text without separators is sent to Groq to infer the cells.</p>
           <textarea
             id="source"
             aria-describedby="paste-help"
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setClipboardTable(undefined);
+              setText(event.target.value);
+            }}
             onPaste={pasteTable}
             placeholder={"Feature | What it does\nCustom CRM | Organizes enquiries"}
             spellCheck={false}
@@ -118,12 +157,21 @@ export default function Home() {
       <section className="panel preview" aria-labelledby="preview-title">
         <div className="preview-heading">
           <h2 id="preview-title" className="section-title">Preview</h2>
-          <button className="download" type="button" disabled={!rows.length || exporting} onClick={downloadPng}>
+          <button className="download" type="button" disabled={!rows.length || parsing || exporting} onClick={downloadPng}>
             {exporting ? "Preparing PNG…" : "Download PNG"}
           </button>
         </div>
         {exportError && <p className="export-error" role="alert">{exportError}</p>}
-        {rows.length ? (
+        {result?.error && (
+          <p className="export-error" role="alert">
+            {result.error}{" "}
+            <button className="retry" type="button" onClick={() => {
+              setInference(undefined);
+              setParseAttempt((attempt) => attempt + 1);
+            }}>Retry</button>
+          </p>
+        )}
+        {parsing ? <p className="empty" role="status">Detecting rows and columns…</p> : rows.length ? (
           <div className="preview-scroll">
             <div className="table-stage" ref={tableStage} style={{ padding: sizes.margin }}>
               <div

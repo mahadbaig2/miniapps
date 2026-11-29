@@ -35,23 +35,25 @@ function parseFlattenedExample(text: string): string[][] | undefined {
   return rows;
 }
 
-export function parseTable(text: string): string[][] {
-  const source = text.trim();
-  if (!source) return [];
+export function textLines(text: string): string[] {
+  return text.split(/\r\n?|\n/).filter((line) => line.trim());
+}
 
-  const example = parseFlattenedExample(source);
+export function parseStructuredTable(text: string): string[][] | null {
+  const example = parseFlattenedExample(text.trim());
   if (example) return example;
 
-  const lines = text.split(/\r\n?|\n/).filter((line) => line.trim());
+  const lines = textLines(text);
+
   if (lines.some((line) => line.includes("\t"))) {
     return lines.map((line) => line.split("\t").map((cell) => cell.trim()));
   }
 
-  if (lines[0].includes("|")) {
+  if (lines.length && lines.every((line) => line.includes("|"))) {
     return lines
       .map((line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim()))
       .filter((row) => !row.every((cell) => /^:?-{3,}:?$/.test(cell)));
   }
 
-  return lines.map((line) => [line.trim()]);
+  return null;
 }

@@ -40,6 +40,7 @@ textarea::placeholder { color: #706a82; }
 .download:hover:not(:disabled) { background: #523f96; }
 .download:disabled { background: #eeebf5; color: #605c71; cursor: default; }
 .export-error { margin: 12px 0 0; color: #9a2e44; font-size: 14px; }
+.retry { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .preview-scroll { margin-top: 16px; overflow-x: auto; }
 .table-stage { min-width: min-content; }
 .empty { margin: 16px 0 0; min-height: 112px; display: grid; place-items: center; border: 1px dashed #d8d3e2; border-radius: 8px; color: #605c71; font-size: 14px; }
